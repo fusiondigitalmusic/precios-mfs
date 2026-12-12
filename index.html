@@ -42,6 +42,7 @@
         
         /* Items Inventario y Calculadora */
         .item-inventario { background: #2A2A2A; padding: 12px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        body, .item-inventario, .barra-totales { user-select: text; -webkit-user-select: text; }
         .acciones-inventario { display: flex; gap: 5px; }
         
         /* Controles de cantidad */
@@ -110,8 +111,8 @@
                 <strong>Resumen del Pedido</strong>
                 <span style="color: #4A90E2; font-weight: bold; cursor: pointer;" onclick="limpiarCalculadora()">🗑️ Limpiar</span>
             </div>
-            <div class="fila-total"><span>Total Ref ($):</span><strong id="total-ref">0.00$</strong></div>
-            <div class="fila-total" style="color: #2ECC71; margin-bottom: 12px;"><span>Total en Bolívares (Bs):</span><strong id="total-bs">0.00 Bs</strong></div>
+            <div class="fila-total"><span>Total Ref:</span><strong id="total-ref-calculadora">0.00</strong></div>
+            <div class="fila-total" style="color: #2ECC71; margin-bottom: 12px;"><span>Total en Bolívares (Bs):</span><strong id="total-bs-calculadora">0.00 Bs</strong></div>
             <button class="btn btn-copy" style="width: 100%; padding: 10px;" onclick="copiarCuenta()">Copiar Resumen Cuenta</button>
         </div>
     </div>
@@ -155,7 +156,7 @@
             </div>
             <div class="form-group">
                 <label>Precio de Referencia ($)</label>
-                <input type="number" id="emp-precio" step="0.01" value="1.50" placeholder="Ej: 1.50">
+                <input type="number" id="emp-precio" step="0.01" value="1.75" placeholder="Ej: 1.75">
             </div>
             <button class="btn btn-warning" onclick="guardarEmpanada()">Guardar Ingrediente</button>
         </div>
@@ -192,20 +193,23 @@
         ];
 
         const empanadasPredeterminadas = [
-            { id: 201, nombre: "JAMON/QUESO", ref: 1.50 },
-            { id: 202, nombre: "CARNE MOLIDA", ref: 1.50 },
-            { id: 203, nombre: "CARNE MECHADA", ref: 1.50 },
-            { id: 204, nombre: "POLLO", ref: 1.50 },
+            { id: 201, nombre: "JAMON/QUESO", ref: 1.75 },
+            { id: 202, nombre: "CARNE MOLIDA", ref: 1.75 },
+            { id: 203, nombre: "CARNE MECHADA", ref: 1.75 },
+            { id: 204, nombre: "POLLO", ref: 1.75 },
             { id: 205, nombre: "DELIVERY", ref: 1.00 }
         ];
 
         let productos = JSON.parse(localStorage.getItem('mis_productos')) || [];
         let productosAliado = menuAliadoPredeterminado;
-        let empanadas = JSON.parse(localStorage.getItem('mis_empanadas')) || empanadasPredeterminadas;
+        let empanadas = JSON.parse(localStorage.getItem('mis_empanadas')) || empanadasPredeterminadas.map(p => ({...p}));
+        empanadas = empanadas.map(p => [201, 202, 203, 204].includes(Number(p.id)) ? { ...p, ref: 1.75 } : p);
+        localStorage.setItem('mis_empanadas', JSON.stringify(empanadas));
         
         let tasaTrabajo = parseFloat(localStorage.getItem('tasa_trabajo')) || 45.00;
         
         let cuentaActiva = JSON.parse(localStorage.getItem('cuenta_empanadas')) || {};
+        let cuentaCalculadora = JSON.parse(localStorage.getItem('cuenta_calculadora')) || {};
         let cuentaAliadoAcumulada = JSON.parse(localStorage.getItem('cuenta_aliado_acumulada')) || {};
 
         try {
@@ -261,7 +265,7 @@
                 tasaTrabajo = nuevaTasa;
                 localStorage.setItem('tasa_trabajo', tasaTrabajo);
                 renderizarVentas();
-                calcularTotalesCuenta();
+                calcularTotalesCalculadora();
                 calcularTotalesAliado();
             }
         }
@@ -308,7 +312,7 @@
             empanadas.push({ id: Date.now(), nombre: nombre.toUpperCase(), ref: precio });
             localStorage.setItem('mis_empanadas', JSON.stringify(empanadas));
             document.getElementById('emp-nombre').value = "";
-            document.getElementById('emp-precio').value = "1.50";
+            document.getElementById('emp-precio').value = "1.75";
             mostrarToast("¡Ingrediente agregado!");
             renderizarEmpanadasInventario();
         }
@@ -370,7 +374,7 @@
             if(!contenedor) return;
             contenedor.innerHTML = empanadas.length ? empanadas.map(p => `
                 <div class="item-inventario">
-                    <div><strong>${p.nombre}</strong><br><span style="color:#F39C12;">Ref: ${p.ref.toFixed(2)} $</span></div>
+                    <div><strong>${p.nombre}</strong><br><span style="color:#F39C12;">Ref: ${p.ref.toFixed(2)}</span></div>
                     <button class="btn btn-danger" style="width:auto; padding:6px 12px; font-size:0.8rem;" onclick="eliminarEmpanada(${p.id})">Eliminar</button>
                 </div>`).join("") : `<div class="aviso-vacio">No hay opciones de empanadas.</div>`;
         }
@@ -391,7 +395,7 @@
                 const cantidad = cuentaActiva[p.id] || 0;
                 contenedor.innerHTML += `
                     <div class="item-inventario">
-                        <div><strong>${p.nombre}</strong><br><span style="color:#AAA; font-size:0.85rem;">Ref: ${p.ref.toFixed(2)} $</span></div>
+                        <div><strong>${p.nombre}</strong><br><span style="color:#AAA; font-size:0.85rem;">Ref: ${p.ref.toFixed(2)}</span></div>
                         <div class="calc-controles">
                             <button class="btn-calc" onclick="modificarCantidadEmpanada(${p.id}, -1)">-</button>
                             <span class="cant-item" id="cant-empanada-${p.id}">${cantidad}</span>
@@ -446,6 +450,101 @@
             const totalBs = totalRef * tasaTrabajo;
             const texto = `🥟 *SU PEDIDO*\n\n${productosPedido}\n💵 *Monto en $: ${totalRef.toFixed(2)}$*\n🇻🇪 *Monto en Bs: ${totalBs.toFixed(2)} Bs*\n\n🏦 *Datos de Pago Móvil*\nBANCAMIGA (0172)\n04241273260\n20638528\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
             navigator.clipboard.writeText(texto).then(() => mostrarToast("¡Pedido y datos de pago copiados!"));
+        }
+
+        // --- CALCULADORA DE MI MENÚ REGULAR ---
+        function renderizarCalculadora() {
+            const contenedor = document.getElementById('lista-calculadora');
+            const inputBusqueda = document.getElementById('buscador-calc');
+            const busqueda = inputBusqueda ? inputBusqueda.value.toLowerCase() : "";
+            contenedor.innerHTML = "";
+
+            const filtrados = productos.filter(p => p.nombre.toLowerCase().includes(busqueda));
+            if(filtrados.length === 0) {
+                contenedor.innerHTML = `<div class="aviso-vacio">No hay productos en el menú regular.</div>`;
+                calcularTotalesCalculadora();
+                return;
+            }
+
+            filtrados.forEach(p => {
+                const cantidad = cuentaCalculadora[p.id] || 0;
+                contenedor.innerHTML += `
+                    <div class="item-inventario">
+                        <div><strong>${p.nombre}</strong><br><span style="color:#AAA; font-size:0.85rem;">Ref: ${p.ref.toFixed(2)}</span></div>
+                        <div class="calc-controles">
+                            <button class="btn-calc" onclick="modificarCantidadCalculadora(${p.id}, -1)">-</button>
+                            <span class="cant-item" id="cant-calculadora-${p.id}">${cantidad}</span>
+                            <button class="btn-calc add" onclick="modificarCantidadCalculadora(${p.id}, 1)">+</button>
+                        </div>
+                    </div>`;
+            });
+            calcularTotalesCalculadora();
+        }
+
+        function modificarCantidadCalculadora(id, cambio) {
+            let cantidad = cuentaCalculadora[id] || 0;
+            cantidad += cambio;
+            if(cantidad <= 0) delete cuentaCalculadora[id];
+            else cuentaCalculadora[id] = cantidad;
+
+            localStorage.setItem('cuenta_calculadora', JSON.stringify(cuentaCalculadora));
+            const elemento = document.getElementById(`cant-calculadora-${id}`);
+            if(elemento) elemento.innerText = cuentaCalculadora[id] || 0;
+            calcularTotalesCalculadora();
+        }
+
+        function calcularTotalesCalculadora() {
+            let totalRef = 0;
+            for(const id in cuentaCalculadora) {
+                const p = productos.find(prod => prod.id == id);
+                if(p) totalRef += p.ref * cuentaCalculadora[id];
+            }
+            document.getElementById('total-ref-calculadora').innerText = totalRef.toFixed(2);
+            document.getElementById('total-bs-calculadora').innerText = `${(totalRef * tasaTrabajo).toFixed(2)} Bs`;
+        }
+
+        function limpiarCalculadora() {
+            cuentaCalculadora = {};
+            localStorage.removeItem('cuenta_calculadora');
+            renderizarCalculadora();
+        }
+
+        function copiarCuenta() {
+            let lineas = "";
+            let totalRef = 0;
+            for(const id in cuentaCalculadora) {
+                const p = productos.find(prod => prod.id == id);
+                if(p) {
+                    const subtotal = p.ref * cuentaCalculadora[id];
+                    lineas += `▪️ ${cuentaCalculadora[id]}x ${p.nombre}\n`;
+                    totalRef += subtotal;
+                }
+            }
+            if(totalRef === 0) return alert("Agrega al menos un producto para copiar el resumen.");
+
+            const texto = `🧾 *RESUMEN DEL PEDIDO*\n\n${lineas}\n💵 *Monto en Ref: ${totalRef.toFixed(2)}*\n🇻🇪 *Monto en Bs: ${(totalRef * tasaTrabajo).toFixed(2)} Bs*`;
+            copiarTexto(texto, "¡Resumen de la cuenta copiado!");
+        }
+
+        function copiarTexto(texto, mensaje) {
+            if(navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(texto).then(() => mostrarToast(mensaje)).catch(() => copiarTextoAlternativo(texto, mensaje));
+            } else {
+                copiarTextoAlternativo(texto, mensaje);
+            }
+        }
+
+        function copiarTextoAlternativo(texto, mensaje) {
+            const area = document.createElement("textarea");
+            area.value = texto;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.focus();
+            area.select();
+            const copiado = document.execCommand("copy");
+            document.body.removeChild(area);
+            mostrarToast(copiado ? mensaje : "No se pudo copiar automáticamente.");
         }
         
         // --- PESTAÑA MFS-RE ---
