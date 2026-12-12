@@ -522,7 +522,8 @@
             }
             if(totalRef === 0) return alert("Agrega al menos un producto para copiar el resumen.");
 
-            const texto = `🧾 *RESUMEN DEL PEDIDO*\n\n${lineas}\n💵 *Monto en Ref: ${totalRef.toFixed(2)}*\n🇻🇪 *Monto en Bs: ${(totalRef * tasaTrabajo).toFixed(2)} Bs*`;
+            const totalBs = totalRef * tasaTrabajo;
+            const texto = `🛒 *RESUMEN DE SU PEDIDO*\n\n${lineas}\n--- METODOS DE PAGO ---\n🇻🇪 *Pago en Bs:* ${totalBs.toFixed(2)}\n💵 *Pago en $ (efectivo o digital):* ${totalRef.toFixed(2)}$\n\nBANCO DE VENEZUELA (0102)\n04241273260\n20638528\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
             copiarTexto(texto, "¡Resumen de la cuenta copiado!");
         }
 
