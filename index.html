@@ -436,7 +436,7 @@
                 const p = empanadas.find(prod => prod.id == id);
                 if(p) {
                     const subtotal = p.ref * cuentaActiva[id];
-                    productosPedido += `▪️ ${cuentaActiva[id]}x ${p.nombre} - ${subtotal.toFixed(2)}$\n`;
+                    productosPedido += `▪️ ${cuentaActiva[id]}x ${p.nombre}\n`;
                     totalRef += subtotal;
                 }
             }
@@ -444,7 +444,7 @@
             if(totalRef === 0) return alert("Agrega al menos una empanada o delivery para copiar el pedido.");
 
             const totalBs = totalRef * tasaTrabajo;
-            const texto = `🥟 *PEDIDO DE EMPANADAS*\n\n${productosPedido}\n💵 *Monto en $: ${totalRef.toFixed(2)}$*\n🇻🇪 *Monto en Bs: ${totalBs.toFixed(2)} Bs*\n\n🏦 *Datos de Pago Móvil*\nBANCAMIGA (0172)\n04241273260\n20638528\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
+            const texto = `🥟 *SU PEDIDO*\n\n${productosPedido}\n💵 *Monto en $: ${totalRef.toFixed(2)}$*\n🇻🇪 *Monto en Bs: ${totalBs.toFixed(2)} Bs*\n\n🏦 *Datos de Pago Móvil*\nBANCAMIGA (0172)\n04241273260\n20638528\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
             navigator.clipboard.writeText(texto).then(() => mostrarToast("¡Pedido y datos de pago copiados!"));
         }
         
