@@ -86,20 +86,19 @@
         </div>
     </header>
 
-    <!-- PANTALLA 1: MENU REGULAR -->
+    <!-- PANTALLA 1: EMPANADAS -->
     <div id="pantalla-ventas" class="pantalla activa">
-        <input type="text" id="buscador" class="search-box" placeholder="Buscar producto en el menú..." oninput="renderizarVentas()">
-        <table class="tabla-productos">
-            <thead>
-                <tr>
-                    <th>Producto</th>
-                    <th>Ref.</th>
-                    <th>Bs.</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
-            <tbody id="lista-ventas"></tbody>
-        </table>
+        <input type="text" id="buscador" class="search-box" placeholder="Buscar empanada o delivery..." oninput="renderizarVentas()">
+        <div id="lista-ventas"></div>
+        <div class="barra-totales">
+            <div class="fila-total" style="border-bottom: 1px solid #444; padding-bottom: 5px; margin-bottom: 10px;">
+                <strong>Pedido de Empanadas</strong>
+                <span style="color: #4A90E2; font-weight: bold; cursor: pointer;" onclick="limpiarEmpanadas()">🗑️ Limpiar</span>
+            </div>
+            <div class="fila-total"><span>Total Ref:</span><strong id="total-ref">0.00$</strong></div>
+            <div class="fila-total" style="color: #2ECC71; margin-bottom: 12px;"><span>Total en Bolívares (Bs):</span><strong id="total-bs">0.00 Bs</strong></div>
+            <button class="btn btn-copy" style="width: 100%; padding: 10px;" onclick="copiarPedidoEmpanadas()">Copiar Pedido y Datos de Pago</button>
+        </div>
     </div>
 
     <!-- PANTALLA 2: CALCULADORA CLIENTE -->
@@ -148,13 +147,29 @@
             <button class="btn" id="btn-guardar" onclick="guardarProducto()">Guardar en Mi Menú</button>
         </div>
 
-        <h3 style="margin-bottom: 10px; font-size: 1.1rem; color: #AAA;">Listado de Mi Menú Regular</h3>
+        <div class="card" style="background: #2A2A2A; padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #F39C12;">
+            <h3 style="margin-bottom: 10px; font-size: 1.1rem; color: #F39C12;">Agregar Ingrediente de Empanadas</h3>
+            <div class="form-group">
+                <label>Nombre del ingrediente o servicio</label>
+                <input type="text" id="emp-nombre" placeholder="Ej: QUESO CON ESPINACA">
+            </div>
+            <div class="form-group">
+                <label>Precio de Referencia ($)</label>
+                <input type="number" id="emp-precio" step="0.01" value="1.50" placeholder="Ej: 1.50">
+            </div>
+            <button class="btn btn-warning" onclick="guardarEmpanada()">Guardar Ingrediente</button>
+        </div>
+
+        <h3 style="margin-bottom: 10px; font-size: 1.1rem; color: #AAA;">Listado de Opciones de Empanadas</h3>
+        <div id="lista-empanadas-inventario"></div>
+
+        <h3 style="margin-bottom: 10px; margin-top: 20px; font-size: 1.1rem; color: #AAA;">Listado de Mi Menú Regular</h3>
         <div id="lista-inventario-completo"></div>
     </div>
 
     <!-- MENU INFERIOR FIJO -->
     <nav class="nav-inferior">
-        <button id="btn-nav-ventas" class="nav-btn activo" onclick="cambiarPantalla('ventas')"><span>📋</span>REF MENU</button>
+        <button id="btn-nav-ventas" class="nav-btn activo" onclick="cambiarPantalla('ventas')"><span>🥟</span>EMPANADAS</button>
         <button id="btn-nav-calculadora" class="nav-btn" onclick="cambiarPantalla('calculadora')"><span>🧮</span>CALCULADORA</button>
         <button id="btn-nav-aliado" class="nav-btn" onclick="cambiarPantalla('aliado')"><span>🤝</span>MFS-RE</button>
         <button id="btn-nav-inventario" class="nav-btn" onclick="cambiarPantalla('inventario')"><span>⚙️</span>MODIFICACION MENU</button>
@@ -170,15 +185,27 @@
             { id: 105, nombre: "AMERICANA", ref: 6.50 },
             { id: 106, nombre: "CHEESE", ref: 7.00 },
             { id: 107, nombre: "CASA", ref: 7.50 },
-            { id: 108, nombre: "MIXTA", ref: 8.50 }
+            { id: 108, nombre: "MIXTA", ref: 8.50 },
+            { id: 109, nombre: "EXTRA CHEDDAR", ref: 0.70 },
+            { id: 110, nombre: "EXTRA TOCINETA", ref: 0.70 },
+            { id: 111, nombre: "EXTRA CARNE", ref: 1.50 }
+        ];
+
+        const empanadasPredeterminadas = [
+            { id: 201, nombre: "JAMON/QUESO", ref: 1.50 },
+            { id: 202, nombre: "CARNE MOLIDA", ref: 1.50 },
+            { id: 203, nombre: "CARNE MECHADA", ref: 1.50 },
+            { id: 204, nombre: "POLLO", ref: 1.50 },
+            { id: 205, nombre: "DELIVERY", ref: 1.00 }
         ];
 
         let productos = JSON.parse(localStorage.getItem('mis_productos')) || [];
         let productosAliado = menuAliadoPredeterminado;
+        let empanadas = JSON.parse(localStorage.getItem('mis_empanadas')) || empanadasPredeterminadas;
         
         let tasaTrabajo = parseFloat(localStorage.getItem('tasa_trabajo')) || 45.00;
         
-        let cuentaActiva = {};
+        let cuentaActiva = JSON.parse(localStorage.getItem('cuenta_empanadas')) || {};
         let cuentaAliadoAcumulada = JSON.parse(localStorage.getItem('cuenta_aliado_acumulada')) || {};
 
         try {
@@ -271,6 +298,30 @@
             renderizarInventoryCompleto();
         }
 
+        function guardarEmpanada() {
+            const nombre = document.getElementById('emp-nombre').value.trim();
+            const precio = parseFloat(document.getElementById('emp-precio').value);
+            if(!nombre || isNaN(precio) || precio < 0) {
+                alert("Complete el nombre y el precio correctamente.");
+                return;
+            }
+            empanadas.push({ id: Date.now(), nombre: nombre.toUpperCase(), ref: precio });
+            localStorage.setItem('mis_empanadas', JSON.stringify(empanadas));
+            document.getElementById('emp-nombre').value = "";
+            document.getElementById('emp-precio').value = "1.50";
+            mostrarToast("¡Ingrediente agregado!");
+            renderizarEmpanadasInventario();
+        }
+
+        function eliminarEmpanada(id) {
+            if(!confirm("¿Deseas eliminar esta opción de empanadas?")) return;
+            empanadas = empanadas.filter(p => p.id != id);
+            delete cuentaActiva[id];
+            localStorage.setItem('mis_empanadas', JSON.stringify(empanadas));
+            localStorage.setItem('cuenta_empanadas', JSON.stringify(cuentaActiva));
+            renderizarEmpanadasInventario();
+        }
+
         function prepararEdicion(id) {
             const producto = productos.find(p => p.id == id);
             if (producto) {
@@ -295,6 +346,7 @@
         }
 
         function renderizarInventoryCompleto() {
+            renderizarEmpanadasInventario();
             const contenedor = document.getElementById('lista-inventario-completo');
             contenedor.innerHTML = "";
             
@@ -313,37 +365,25 @@
             });
         }
 
-        function renderizarVentas() {
-            const tbody = document.getElementById('lista-ventas');
-            const busqueda = document.getElementById('buscador').value.toLowerCase();
-            tbody.innerHTML = "";
-            const filtrados = productos.filter(p => p.nombre.toLowerCase().includes(busqueda));
-            
-            if(filtrados.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#888;">No se encontraron productos en Mi Menú.</td></tr>`;
-                return;
-            }
-            
-            filtrados.forEach(p => {
-                const precioBs = p.ref * tasaTrabajo;
-                tbody.innerHTML += `
-                    <tr>
-                        <td><strong>${p.nombre}</strong></td>
-                        <td>${p.ref.toFixed(2)}</td>
-                        <td style="color: #2ECC71; font-weight: bold;">${precioBs.toFixed(2)}</td>
-                        <td><button class="btn-copy" onclick="copiarInfo('${p.nombre}', ${p.ref}, ${precioBs})">Copiar</button></td>
-                    </tr>`;
-            });
+        function renderizarEmpanadasInventario() {
+            const contenedor = document.getElementById('lista-empanadas-inventario');
+            if(!contenedor) return;
+            contenedor.innerHTML = empanadas.length ? empanadas.map(p => `
+                <div class="item-inventario">
+                    <div><strong>${p.nombre}</strong><br><span style="color:#F39C12;">Ref: ${p.ref.toFixed(2)} $</span></div>
+                    <button class="btn btn-danger" style="width:auto; padding:6px 12px; font-size:0.8rem;" onclick="eliminarEmpanada(${p.id})">Eliminar</button>
+                </div>`).join("") : `<div class="aviso-vacio">No hay opciones de empanadas.</div>`;
         }
 
-        function renderizarCalculadora() {
-            const contenedor = document.getElementById('lista-calculadora');
-            const busqueda = document.getElementById('buscador-calc').value.toLowerCase();
+        function renderizarVentas() {
+            const contenedor = document.getElementById('lista-ventas');
+            const busqueda = document.getElementById('buscador').value.toLowerCase();
             contenedor.innerHTML = "";
-            const filtrados = productos.filter(p => p.nombre.toLowerCase().includes(busqueda));
-            
+            const filtrados = empanadas.filter(p => p.nombre.toLowerCase().includes(busqueda));
+
             if(filtrados.length === 0) {
-                contenedor.innerHTML = `<div class="aviso-vacio">No hay productos en tu menú regular para armar cuentas.</div>`;
+                contenedor.innerHTML = `<div class="aviso-vacio">No se encontraron opciones de empanadas.</div>`;
+                calcularTotalesEmpanadas();
                 return;
             }
 
@@ -351,58 +391,63 @@
                 const cantidad = cuentaActiva[p.id] || 0;
                 contenedor.innerHTML += `
                     <div class="item-inventario">
-                        <div><strong>${p.nombre}</strong><br><span style="color:#AAA; font-size:0.85rem;">Ref: ${p.ref.toFixed(2)}</span></div>
+                        <div><strong>${p.nombre}</strong><br><span style="color:#AAA; font-size:0.85rem;">Ref: ${p.ref.toFixed(2)} $</span></div>
                         <div class="calc-controles">
-                            <button class="btn-calc" onclick="modificarCantidadRegular(${p.id}, -1)">-</button>
-                            <span class="cant-item" id="cant-reg-${p.id}">${cantidad}</span>
-                            <button class="btn-calc add" onclick="modificarCantidadRegular(${p.id}, 1)">+</button>
+                            <button class="btn-calc" onclick="modificarCantidadEmpanada(${p.id}, -1)">-</button>
+                            <span class="cant-item" id="cant-empanada-${p.id}">${cantidad}</span>
+                            <button class="btn-calc add" onclick="modificarCantidadEmpanada(${p.id}, 1)">+</button>
                         </div>
                     </div>`;
             });
-            calcularTotalesCuenta();
+            calcularTotalesEmpanadas();
         }
 
-        function modificarCantidadRegular(id, cambio) {
+        function modificarCantidadEmpanada(id, cambio) {
             let cant = cuentaActiva[id] || 0;
             cant += cambio;
             if(cant <= 0) delete cuentaActiva[id]; else cuentaActiva[id] = cant;
-            const el = document.getElementById(`cant-reg-${id}`); if(el) el.innerText = cuentaActiva[id] || 0;
-            calcularTotalesCuenta();
+            localStorage.setItem('cuenta_empanadas', JSON.stringify(cuentaActiva));
+            const el = document.getElementById(`cant-empanada-${id}`);
+            if(el) el.innerText = cuentaActiva[id] || 0;
+            calcularTotalesEmpanadas();
         }
 
-        function calcularTotalesCuenta() {
+        function calcularTotalesEmpanadas() {
             let totalRef = 0;
             for(const id in cuentaActiva) {
-                const p = productos.find(prod => prod.prod_id || prod.id == id);
+                const p = empanadas.find(prod => prod.id == id);
                 if(p) totalRef += p.ref * cuentaActiva[id];
             }
             document.getElementById('total-ref').innerText = `${totalRef.toFixed(2)}$`;
             document.getElementById('total-bs').innerText = `${(totalRef * tasaTrabajo).toFixed(2)} Bs`;
         }
 
-        function limpiarCalculadora() { cuentaActiva = {}; renderizarCalculadora(); }
-
-        function copiarCuenta() {
-            let lineasPedido = ""; let totalRef = 0;
-            for(const id in cuentaActiva) {
-                const p = productos.find(prod => prod.id == id);
-                if(p) { 
-                    lineasPedido += `▪️ ${cuentaActiva[id]}x ${p.nombre}\n`; 
-                    totalRef += p.ref * cuentaActiva[id]; 
-                }
-            }
-            if(totalRef === 0) return alert("Agrega al menos un producto para copiar la cuenta.");
-            
-            const totalBs = totalRef * tasaTrabajo;
-
-            const banco = "BANCO DE VENEZUELA (0102)";
-            const telefono = "04241273260";
-            const cedula = "20638528";
-
-            const textoACopiar = `🛒 *RESUMEN DE SU PEDIDO*\n\n${lineasPedido}\n--- METODOS DE PAGO ---\n🇻🇪 *Pago en Bs:* ${totalBs.toFixed(2)}\n💵 *Pago en $ (Efectivo o Digital):* ${totalRef.toFixed(2)}$\n\n${banco}\n${telefono}\n${cedula}\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
-            navigator.clipboard.writeText(textoACopiar).then(() => mostrarToast("¡Resumen de cuenta copiado!"));
+        function limpiarEmpanadas() {
+            cuentaActiva = {};
+            localStorage.removeItem('cuenta_empanadas');
+            renderizarVentas();
         }
 
+        function copiarPedidoEmpanadas() {
+            let productosPedido = "";
+            let totalRef = 0;
+
+            for(const id in cuentaActiva) {
+                const p = empanadas.find(prod => prod.id == id);
+                if(p) {
+                    const subtotal = p.ref * cuentaActiva[id];
+                    productosPedido += `▪️ ${cuentaActiva[id]}x ${p.nombre} - ${subtotal.toFixed(2)}$\n`;
+                    totalRef += subtotal;
+                }
+            }
+
+            if(totalRef === 0) return alert("Agrega al menos una empanada o delivery para copiar el pedido.");
+
+            const totalBs = totalRef * tasaTrabajo;
+            const texto = `🥟 *PEDIDO DE EMPANADAS*\n\n${productosPedido}\n💵 *Monto en $: ${totalRef.toFixed(2)}$*\n🇻🇪 *Monto en Bs: ${totalBs.toFixed(2)} Bs*\n\n🏦 *Datos de Pago Móvil*\nBANCAMIGA (0172)\n04241273260\n20638528\n\n📌 *Nota importante:* Activamos la orden con la confirmación del pago.\n¡Gracias por preferirnos! ✨`;
+            navigator.clipboard.writeText(texto).then(() => mostrarToast("¡Pedido y datos de pago copiados!"));
+        }
+        
         // --- PESTAÑA MFS-RE ---
         function renderizarAliado() {
             const contenedor = document.getElementById('lista-aliado');
